@@ -83,8 +83,11 @@ BOOKS.forEach(([name, num, stems], i) => {
 const altOf = set => [...set].sort((a, b) => b.length - a.length).map(s => esc(s).replace(/ /g, '\\s+')).join('|');
 const STEM_ALT = altOf(allStems), NUMSTEM_ALT = altOf(numStems);
 const D = String.raw`\d{1,3}(?!\d)`;
-const PT = String.raw`${D}(?:\s*:\s*${D})?[ab]?`;
-const RANGE = String.raw`${PT}(?:\s*[-–—]\s*${PT})?`;
+// A reference never spans a line break, and a range's end only counts as chapter:verse when the colon
+// is tight ("3:16-4:2"), so "Zechariah 11:12-13: 30 pieces of silver" stops at verse 13.
+const PT = String.raw`${D}(?:[ \t]*:[ \t]*${D})?[ab]?`;
+const PT_END = String.raw`${D}(?::${D})?[ab]?`;
+const RANGE = String.raw`${PT}(?:[ \t]*[-–—][ \t]*${PT_END})?`;
 const PREFIX = String.raw`(?:(1st|2nd|3rd|First|Second|Third|III|II|I|[123])\s*\.?\s*)?`;
 const VERS_ALT = [...new Set(KNOWN_VERSIONS)].sort((a, b) => b.length - a.length).join('|');
 const REF_RE = new RegExp(
@@ -150,9 +153,21 @@ function prettySpec(spec) {
   return spec.replace(/\s*[-–—]\s*/g, '–').replace(/\s*:\s*/g, ':').replace(/\s*([,;])\s*/g, '$1 ').replace(/[ab](?=$|[,;–])/g, '').replace(/^(and|&)\s*/i, '');
 }
 
+// "11:12-13:30" where chapter 13 has no verse 30 but chapter 11 has a verse 13: the ":30" was
+// trailing text ("13:30 pieces of silver"), so read it as 11:12-13.
+function fixImpossibleEnds(chs, spec) {
+  return spec.replace(/(\d+)\s*:\s*(\d+)([ab]?\s*[-–—]\s*)(\d+)\s*:\s*(\d+)[ab]?/g, (m, c1, v1, dash, c2, v2) => {
+    const start = chs[c1 - 1], end = chs[c2 - 1];
+    if (end && +v2 <= end.length) return m;
+    if (start && +c2 > +v1 && +c2 <= start.length) return `${c1}:${v1}${dash}${c2}`;
+    return m;
+  });
+}
+
 // bible: [book][chapter][verse] strings
 function resolve(bible, ref) {
   const chs = bible[ref.book], verses = [], problems = [];
+  ref.spec = fixImpossibleEnds(chs, ref.spec);
   let spec = ref.spec;
   if (chs.length === 1 && !spec.includes(':')) spec = '1:' + spec; // Jude 24-25, 3 John 2
   for (const r of parseSpec(spec)) {
