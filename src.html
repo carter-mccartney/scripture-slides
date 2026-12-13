@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scripture Slides for ProPresenter</title>
+<style>
+:root{
+  --bg:#f6f4ef; --card:#fff; --ink:#1d1c1a; --muted:#6b675f; --line:#e4e0d6;
+  --accent:#8a5a2b; --accent-ink:#fff; --soft:#f1ebe1; --warn:#9a3d12; --warn-bg:#fbeee6; --ok:#2f6b3a;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#161513;--card:#201f1c;--ink:#ece9e2;--muted:#a29d92;--line:#36332e;--accent:#d29a5f;--accent-ink:#1b130b;--soft:#2a2722;--warn:#f0a77d;--warn-bg:#3a2419;--ok:#8fd19b}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+header h1{font:600 26px/1.2 Georgia,"Times New Roman",serif;margin:4px 0 4px}
+header p{margin:0 0 18px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;background:var(--bg);color:var(--ink);resize:vertical}
+#input{min-height:190px}
+#out{min-height:160px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+label{font-size:14px}
+.opts select{width:100%}
+select,input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:80px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:6px}
+.opts .full{grid-column:1/-1}
+.opts label.blk{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px}
+.opts label.chk{display:flex;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:7px 12px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+button.small{padding:4px 9px;font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.status{font-size:13px;color:var(--muted)}
+.warns{margin:8px 0 0;padding:0;list-style:none}
+.warns li{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:13px;margin-top:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:6px 11px;font-size:13px}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.passage{margin-top:18px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.phead strong{font:600 17px Georgia,serif}
+.phead .meta{color:var(--muted);font-size:13px;margin-left:6px;font-family:inherit;font-weight:400}
+.slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.slide{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;container-type:inline-size;color:#fff;background:#0d1117}
+.slide .n{position:absolute;left:6px;top:5px;font-size:10px;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:6px;z-index:3;color:#ddd}
+.slide .bg{position:absolute;inset:0}
+.main .bg{background:radial-gradient(120% 90% at 50% 120%,#3b2a5c 0,#141a2e 55%,#0a0d17 100%)}
+.cam .bg{background:
+  radial-gradient(18% 34% at 50% 40%,#d9b48f 0 40%,transparent 41%),
+  radial-gradient(26% 46% at 50% 92%,#6d6150 0 60%,transparent 61%),
+  repeating-linear-gradient(90deg,#123 0 6px,#1d3550 6px 12px),
+  linear-gradient(#1a2c44,#3d5876)}
+.box{position:absolute;z-index:2;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:2.2cqw 4cqw}
+.main .box{left:5%;right:5%;top:4%;height:46%}
+.cam .box{left:3%;right:3%;bottom:4%;min-height:28%;max-height:60%;border-radius:2cqw;
+  background:rgba(10,12,18,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.plain .bg{background:#000}
+.plain .box{inset:6%}
+.box .t{font-size:var(--fs,4.4cqw);line-height:1.22;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.box .r{font-size:3cqw;opacity:.85;margin-top:1.2cqw;font-weight:500;letter-spacing:.02em}
+.box.top .r{margin:0 0 1.2cqw}
+.paste{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.pstep{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.plinks{display:flex;flex-wrap:wrap;gap:6px 12px;margin-bottom:8px}
+.plinks a{color:var(--accent);font-weight:600;text-decoration:none;font-size:14px}
+.plinks a.alt{font-weight:400;color:var(--muted)}
+.pastebox{min-height:64px;font-size:14px;background:var(--card)}
+.badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.badge.ok{background:#dff3e3;color:#1f6b31}.badge.todo{background:#fdf0d8;color:#8a5a0b}
+.todo:empty{display:none}
+.todo{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.todohead{font-size:14px;margin-bottom:6px}
+.todochips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:20px;padding:3px 10px}
+.chip.ok{background:#dff3e3;color:#1f6b31;border-color:#bfe3c8}
+.cliphint{font-size:12.5px;color:var(--muted)}
+.filebtn{display:inline-block;cursor:pointer;border:1px dashed var(--accent);color:var(--accent);border-radius:9px;padding:7px 12px;font-weight:600;font-size:14px}
+.passage{scroll-margin-top:12px}
+.pnote{font-size:12.5px;color:var(--warn);margin:0 0 6px}
+.pnote:empty{display:none}
+.empty{color:var(--muted);text-align:center;padding:40px 10px}
+ol.steps{margin:8px 0 0;padding-left:20px;font-size:14px}
+ol.steps li{margin:4px 0}
+.copied{color:var(--ok);font-size:13px;margin-left:6px}
+kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.note{font-size:12.5px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Scripture Slides for ProPresenter</h1>
+  <p>Type references, paste a list, or paste a whole sermon. Every Bible reference found becomes slides you can copy straight into ProPresenter.</p>
+</header>
+
+<div class="grid">
+  <div>
+    <div class="card">
+      <h2>1 · References or sermon text</h2>
+      <textarea id="input" placeholder="John 3:16&#10;Romans 8:28, 31-39&#10;Psalm 23 (KJV)&#10;&#10;…or paste a whole sermon here"></textarea>
+      <div class="row">
+        <label class="filebtn"><input type="file" id="file" accept=".pdf,.docx,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>Upload sermon (PDF, Word, .txt)</label>
+        <span id="fileStatus" class="status"></span>
+      </div>
+      <div class="row chips">
+        <span class="status">Try:</span>
+        <button class="small" data-ex="one">One verse</button>
+        <button class="small" data-ex="list">A list</button>
+        <button class="small" data-ex="sermon">Sermon notes</button>
+        <button class="small" data-ex="clear">Clear</button>
+      </div>
+      <div class="row">
+        <label for="trans">Default translation</label>
+        <select id="trans">
+          <option value="BSB">BSB · Berean Standard</option>
+          <option value="KJV">KJV · King James</option>
+          <option value="ASV">ASV · American Standard</option>
+          <optgroup label="Paste from Bible.com">
+            <option value="NIV">NIV · New International</option>
+            <option value="ESV">ESV · English Standard</option>
+            <option value="NKJV">NKJV · New King James</option>
+            <option value="NLT">NLT · New Living</option>
+            <option value="CSB">CSB · Christian Standard</option>
+            <option value="NASB">NASB · New American Standard</option>
+            <option value="AMP">AMP · Amplified</option>
+            <option value="MSG">MSG · The Message</option>
+            <option value="NET">NET · New English Translation</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="note">BSB, KJV and ASV are built in. For NIV, ESV and other versions, each passage gets a button that opens it on Bible.com; copy the verses there and paste them back into the box under that passage. A version tag in your text (e.g. "John 3:16 NIV") overrides the default for that reference. Licensed versions always keep their initials on each slide, as the publishers' church-use terms require.</div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>2 · Slide options</h2>
+      <div class="opts">
+        <label class="blk">Verses per slide
+          <select id="mode"><option value="fill">Fit several verses per slide</option><option value="one">One verse per slide</option></select>
+        </label>
+        <label class="blk">Max characters per slide
+          <input type="number" id="max" min="80" max="600" step="10" value="280">
+        </label>
+        <label class="blk">Reference line
+          <select id="refPos"><option value="bottom">Below the verse</option><option value="top">Above the verse</option><option value="none">Leave off</option></select>
+        </label>
+        <label class="blk">Duplicates
+          <select id="dupes"><option value="drop">Show each passage once</option><option value="keep">Keep repeats</option></select>
+        </label>
+        <label class="chk full"><input type="checkbox" id="split" checked> Split verses longer than the max across slides</label>
+        <label class="chk full"><input type="checkbox" id="refVersion" checked> Add translation to reference, e.g. "Romans 1:1–3 BSB"</label>
+        <label class="chk full"><input type="checkbox" id="verseNums" checked> Show verse numbers in the text</label>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>3 · Copy into ProPresenter</h2>
+      <div class="row">
+        <button class="primary" id="copyAll">Copy all slides</button><button id="download">Download .txt</button><span id="copiedAll" class="copied"></span>
+      </div>
+      <textarea id="out" spellcheck="false" placeholder="Slide text appears here. Blank line = new slide. You can edit it before copying."></textarea>
+      <ol class="steps">
+        <li>Tap <b>Copy all slides</b> (or a single passage's <b>Copy</b> button).</li>
+        <li>In ProPresenter: <b>File → Import → Text from Clipboard</b>. Or, if you downloaded the .txt, use <b>File → Import → File</b>.</li>
+        <li>Set <b>Slides delimited by: Paragraph Break</b>, delimiters per slide: <b>1</b>. That turns each blank line into a new slide.</li>
+        <li>Choose your Scripture theme, pick a library or playlist, and import.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="phead">
+      <h2 style="margin:0">Preview</h2>
+      <div class="seg" id="look">
+        <button data-look="main" class="on">Main screen · top</button>
+        <button data-look="cam">Camera · lower third</button>
+        <button data-look="plain">Plain</button>
+      </div>
+    </div>
+    <div id="summary" class="status"></div>
+    <div id="todo" class="todo"></div>
+    <ul id="warns" class="warns"></ul>
+    <div id="results"><div class="empty">Your slides will show up here.</div></div>
+  </div>
+</div>
+</div>
+
+<script>
+/*CORE*/
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const cache = {}, loading = {};
+let look = 'main', lastPassages = [], lastWarns = [];
+const pasted = (() => { try { return JSON.parse(localStorage.getItem('ssp-pasted') || '{}'); } catch (e) { return {}; } })();
+const savePasted = () => { try { localStorage.setItem('ssp-pasted', JSON.stringify(pasted)); } catch (e) {} };
+
+function loadBible(code) {
+  if (cache[code]) return Promise.resolve(cache[code]);
+  if (!loading[code]) loading[code] = fetch(code + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => (cache[code] = d)).catch(e => { delete loading[code]; throw e; });
+  return loading[code];
+}
+
+const EXAMPLES = {
+  one: 'John 3:16',
+  list: 'Romans 8:28, 31-39\nPhilippians 4:6-7\nIsaiah 40:31\nPsalm 23 (KJV)\nJude 24-25',
+  sermon: `I'm Tired of Being Here — notes\n\nOpen with 2 Kings 6:15-17 (NIV). Elisha's servant only saw the army, but Elisha saw the hills full of horses and chariots of fire.\n\nPoint 1: God is faithful even when we aren't. 2 Timothy 2:13 says if we are faithless, He remains faithful. See also Lamentations 3:22-23 ESV.\n\nPoint 2: Weariness is real — Isaiah 40:28-31; Matthew 11:28-30.\n\nClose: Hebrews 12:1-2, KJV.`,
+  clear: ''
+};
+
+function opts() {
+  return { mode: $('mode').value, max: Math.max(80, +$('max').value || 220), split: $('split').checked,
+    refPos: $('refPos').value, refVersion: $('refVersion').checked, verseNums: $('verseNums').checked };
+}
+function escHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+const isFree = v => !!AVAILABLE[v];
+
+// builds p.slides / p.note for a passage from its verses or pasted text
+function makeSlides(p, o) {
+  p.note = '';
+  const o2 = isFree(p.version) ? o : { ...o, refVersion: true }; // licensed text: version initials on every slide
+  if (p.mode === 'builtin') { p.slides = buildSlides(p, o2); return; }
+  const raw = pasted[p.key] || '';
+  if (!raw.trim()) { p.slides = []; return; }
+  const r = parsePasted(raw, p.expected);
+  if (r.verses.length) {
+    p.slides = buildSlides({ book: p.book, verses: r.verses, version: p.version }, o2);
+    const got = new Set(r.verses.map(x => x.c + ':' + x.v));
+    const miss = p.expected.filter(x => !got.has(x.c + ':' + x.v));
+    if (miss.length && miss.length < p.expected.length) p.note = `Didn’t find verse ${miss.map(x => x.v).join(', ')} in the paste — check it, or that verse may not be in ${p.version}.`;
+  } else {
+    const chunks = splitLong(r.whole || cleanPaste(raw), o.max);
+    p.slides = chunks.map(t => ({ body: t, ref: `${p.label} ${p.version}` }));
+    p.note = 'No verse numbers in the paste, so it was split by length. Copy with verse numbers on to get one verse per slide.';
+  }
+}
+
+let runId = 0;
+async function run() {
+  const id = ++runId;
+  const text = $('input').value, def = $('trans').value, o = opts();
+  let refs = findReferences(text);
+  if (!text.trim()) { render([], [], o); return; }
+  if (!refs.length) { render([], ['No Bible references found. Try a format like “John 3:16” or “1 Cor 13:4-7”.'], o); return; }
+  refs.forEach(r => { r.use = r.version || def; });
+  if ($('dupes').value === 'drop') {
+    const seen = new Set();
+    refs = refs.filter(r => { const k = r.book + '|' + prettySpec(r.spec) + '|' + r.use; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  $('summary').textContent = 'Loading Bible text…';
+  const need = new Set(refs.map(r => isFree(r.use) ? r.use : 'BSB'));
+  let bibles;
+  try { bibles = Object.fromEntries(await Promise.all([...need].map(async c => [c, await loadBible(c)]))); }
+  catch (e) { if (id === runId) render([], ['Couldn’t load the Bible text. Check your connection and try again.'], o); return; }
+  if (id !== runId) return;
+  const warns = [], passages = [];
+  for (const r of refs) {
+    const free = isFree(r.use);
+    const { verses, problems } = resolve(bibles[free ? r.use : 'BSB'], r);
+    const label = `${bookLabel(r.book, true)} ${prettySpec(r.spec)}`;
+    problems.forEach(p => warns.push(`${label}: ${p}.`));
+    if (!verses.length) continue;
+    const p = { book: r.book, label, version: r.use, mode: free ? 'builtin' : 'paste', key: label + '|' + r.use };
+    if (free) p.verses = verses;
+    else { p.expected = verses.map(v => ({ c: v.c, v: v.v })); p.links = passageLinks(r.book, p.expected, r.use, label); }
+    makeSlides(p, o);
+    passages.push(p);
+  }
+  render(passages, warns, o);
+}
+
+function passageText(p, o) { return p.slides.map(s => slideText(s, o.refPos === 'none' && !isFree(p.version) ? 'bottom' : o.refPos)).join('\n\n'); }
+
+function updateSummaryAndOut(o) {
+  const total = lastPassages.reduce((n, p) => n + p.slides.length, 0);
+  const waiting = lastPassages.filter(p => p.mode === 'paste' && !p.slides.length).length;
+  $('summary').textContent = lastPassages.length
+    ? `${lastPassages.length} passage${lastPassages.length > 1 ? 's' : ''} · ${total} slide${total !== 1 ? 's' : ''}` + (waiting ? ` · ${waiting} waiting for pasted text` : '')
+    : '';
+  $('out').value = lastPassages.filter(p => p.slides.length).map(p => passageText(p, o)).join('\n\n');
+}
+
+function render(passages, warns, o) {
+  lastPassages = passages; lastWarns = warns;
+  $('warns').innerHTML = warns.map(w => `<li>${escHtml(w)}</li>`).join('');
+  updateSummaryAndOut(o);
+  renderTodo();
+  if (!passages.length) { $('results').innerHTML = `<div class="empty">Your slides will show up here.</div>`; return; }
+  $('results').innerHTML = passages.map((p, i) => `
+    <div class="passage" id="p${i}">
+      <div class="phead"><div><strong>${escHtml(p.label)}</strong><span class="meta" id="meta${i}">${metaText(p)}</span> <span id="badge${i}">${badge(p)}</span></div>
+      <div><span class="copied" id="cp${i}"></span><button class="small" data-copy="${i}">Copy</button></div></div>
+      ${p.mode === 'paste' ? pasteBox(p, i) : ''}
+      <div class="pnote" id="note${i}">${escHtml(p.note || '')}</div>
+      <div class="slides" id="sl${i}">${slidesHtml(p, o)}</div>
+    </div>`).join('');
+}
+const isDone = p => p.mode !== 'paste' || p.slides.length > 0;
+const badge = p => p.mode !== 'paste' ? '' : (p.slides.length ? '<span class="badge ok">✓ Done</span>' : '<span class="badge todo">Needs paste</span>');
+function renderTodo() {
+  const need = lastPassages.map((p, i) => ({ p, i })).filter(x => x.p.mode === 'paste');
+  if (!need.length) { $('todo').innerHTML = ''; return; }
+  const done = need.filter(x => x.p.slides.length).length;
+  $('todo').innerHTML = `<div class="todohead">${done === need.length ? '✓ All pasted — every slide is ready to copy.' : `Paste needed: <b>${done} of ${need.length}</b> done`}</div>
+    <div class="todochips">${need.map(x => `<a href="#p${x.i}" data-jump="${x.i}" class="chip ${x.p.slides.length ? 'ok' : ''}">${x.p.slides.length ? '✓' : '○'} ${escHtml(x.p.label)} ${x.p.version}</a>`).join('')}</div>`;
+}
+const metaText = p => `${p.version}${p.mode === 'paste' ? ' · pasted' : ''} · ${p.slides.length} slide${p.slides.length !== 1 ? 's' : ''}`;
+function slidesHtml(p, o) { return p.slides.map((s, j) => slideHtml(s, j + 1, o, p)).join(''); }
+
+function pasteBox(p, i) {
+  const links = p.links.yv.length
+    ? p.links.yv.map(l => `<a href="${escHtml(l.url)}" target="_blank" rel="noopener">${escHtml(l.text)} ${p.version} on Bible.com ↗</a>`).join('') +
+      `<a class="alt" href="${escHtml(p.links.bg)}" target="_blank" rel="noopener">or Bible Gateway ↗</a>`
+    : `<a href="${escHtml(p.links.bg)}" target="_blank" rel="noopener">${escHtml(p.label)} ${p.version} on Bible Gateway ↗</a>`;
+  return `<div class="paste">
+    <div class="pstep"><b>1.</b> Open it, select the verses, and copy them.</div>
+    <div class="plinks">${links}</div>
+    <div class="pstep"><b>2.</b> Come back and paste. The slides build themselves.</div>
+    <div class="row" style="margin:0 0 6px"><button class="small primary" data-clip="${i}">Paste from clipboard</button><span class="cliphint" id="ch${i}"></span></div>
+    <textarea class="pastebox" data-paste="${i}" rows="3" placeholder="Paste the ${escHtml(p.version)} text of ${escHtml(p.label)} here">${escHtml(pasted[p.key] || '')}</textarea>
+  </div>`;
+}
+
+function slideHtml(s, n, o, p) {
+  const len = s.body.length;
+  const fs = look === 'cam' ? (len > 200 ? 3.1 : len > 130 ? 3.6 : 4.2) : look === 'main' ? (len > 200 ? 3.4 : len > 130 ? 4 : 4.8) : (len > 200 ? 4.2 : len > 130 ? 5 : 6);
+  const pos = o.refPos === 'none' && !isFree(p.version) ? 'bottom' : o.refPos;
+  const ref = pos === 'none' ? '' : `<div class="r">${escHtml(s.ref)}</div>`;
+  const t = `<div class="t" style="--fs:${fs}cqw">${escHtml(s.body)}</div>`;
+  return `<div class="slide ${look}"><div class="bg"></div><span class="n">${n}</span>
+    <div class="box ${pos === 'top' ? 'top' : ''}">${pos === 'top' ? ref + t : t + ref}</div></div>`;
+}
+
+async function copyText(text, el) {
+  try { await navigator.clipboard.writeText(text); el.textContent = 'Copied ✓'; }
+  catch (e) { $('out').focus(); $('out').select(); el.textContent = 'Press Ctrl/⌘+C to copy'; }
+  setTimeout(() => (el.textContent = ''), 2500);
+}
+
+let t;
+const schedule = () => { clearTimeout(t); t = setTimeout(run, 250); };
+$('input').addEventListener('input', schedule);
+['trans', 'mode', 'max', 'refPos', 'dupes', 'split', 'refVersion', 'verseNums'].forEach(k => $(k).addEventListener('change', run));
+$('max').addEventListener('input', schedule);
+document.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => { $('input').value = EXAMPLES[b.dataset.ex]; run(); }));
+$('look').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  look = b.dataset.look;
+  document.querySelectorAll('#look button').forEach(x => x.classList.toggle('on', x === b));
+  const o = opts(); lastPassages.forEach((p, i) => { const el = $('sl' + i); if (el) el.innerHTML = slidesHtml(p, o); });
+});
+$('results').addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const i = +b.dataset.copy, p = lastPassages[i];
+  if (!p.slides.length) { $('cp' + i).textContent = 'Paste the text first'; setTimeout(() => ($('cp' + i).textContent = ''), 2500); return; }
+  copyText(passageText(p, opts()), $('cp' + i));
+});
+const pasteTimers = {};
+$('results').addEventListener('input', e => {
+  const ta = e.target.closest('[data-paste]'); if (!ta) return;
+  const i = +ta.dataset.paste, p = lastPassages[i];
+  pasted[p.key] = ta.value;
+  clearTimeout(pasteTimers[i]);
+  pasteTimers[i] = setTimeout(() => applyPaste(i), 200);
+});
+function applyPaste(i) {
+  const p = lastPassages[i];
+  savePasted();
+  const o = opts(); makeSlides(p, o);
+  $('sl' + i).innerHTML = slidesHtml(p, o);
+  $('meta' + i).textContent = metaText(p);
+  $('badge' + i).innerHTML = badge(p);
+  $('note' + i).textContent = p.note || '';
+  updateSummaryAndOut(o); renderTodo();
+}
+$('results').addEventListener('click', async e => {
+  const b = e.target.closest('[data-clip]'); if (!b) return;
+  const i = +b.dataset.clip, p = lastPassages[i], hint = $('ch' + i);
+  try {
+    const txt = await navigator.clipboard.readText();
+    if (!txt.trim()) throw new Error('empty');
+    pasted[p.key] = txt;
+    document.querySelector(`[data-paste="${i}"]`).value = txt;
+    applyPaste(i);
+    hint.textContent = '';
+  } catch (err) {
+    const ta = document.querySelector(`[data-paste="${i}"]`); ta.focus();
+    hint.textContent = 'Your browser blocked that — tap the box and paste (⌘V / Ctrl+V, or long-press → Paste).';
+  }
+});
+$('todo').addEventListener('click', e => {
+  const a = e.target.closest('[data-jump]'); if (!a) return;
+  e.preventDefault(); $('p' + a.dataset.jump).scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('download').addEventListener('click', () => {
+  const text = $('out').value;
+  if (!text.trim()) return;
+  try {
+    const url = URL.createObjectURL(new Blob([text.replace(/\n/g, '\r\n')], { type: 'text/plain' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'scripture-slides.txt';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    $('copiedAll').textContent = 'Downloaded (if nothing appeared, use Copy instead)';
+  } catch (err) { $('copiedAll').textContent = 'Download blocked here — use Copy instead'; }
+  setTimeout(() => ($('copiedAll').textContent = ''), 4000);
+});
+
+// ---- sermon file upload (.txt, .docx, .pdf) ----
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+}
+async function fileToText(file) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.docx')) {
+    if (!window.mammoth) await loadScript('lib/mammoth.browser.min.js');
+    const r = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return r.value;
+  }
+  if (name.endsWith('.pdf')) {
+    if (!window.pdfjsLib) await loadScript('lib/pdf.min.js');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const tc = await (await pdf.getPage(n)).getTextContent();
+      let line = '', out = [];
+      for (const it of tc.items) { line += it.str; if (it.hasEOL) { out.push(line); line = ''; } else if (!/\s$/.test(it.str)) line += ' '; }
+      out.push(line); pages.push(out.join('\n'));
+    }
+    return pages.join('\n\n');
+  }
+  return await file.text();
+}
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('fileStatus').textContent = 'Reading ' + f.name + '…';
+  try { $('input').value = await fileToText(f); $('fileStatus').textContent = 'Loaded ' + f.name; run(); }
+  catch (err) { $('fileStatus').textContent = 'Couldn’t read that file. Try copying the text and pasting it instead.'; }
+  e.target.value = '';
+});
+$('copyAll').addEventListener('click', () => copyText($('out').value, $('copiedAll')));
+try { const saved = localStorage.getItem('ssp-trans'); if (saved && [...$('trans').options].some(o => o.value === saved)) $('trans').value = saved; } catch (e) {}
+$('trans').addEventListener('change', () => { try { localStorage.setItem('ssp-trans', $('trans').value); } catch (e) {} });
+loadBible('BSB').catch(() => {});
+</script>
+</body>
+</html>
