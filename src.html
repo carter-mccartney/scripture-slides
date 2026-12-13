@@ -91,6 +91,19 @@ ol.steps li{margin:4px 0}
 .copied{color:var(--ok);font-size:13px;margin-left:6px}
 kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:0 5px}
 .note{font-size:12.5px;color:var(--muted);margin-top:8px}
+/* Keep the three steps on screen while scrolling a long preview */
+@media (min-width:861px){
+  .wrap{padding-bottom:12px}  /* so the stuck column isn't pushed up at the very bottom */
+  .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
+}
+.addver{margin:4px 0 6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.addver label{font-size:13px;color:var(--muted)}
+.addver input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1;min-width:160px}
+.ask{background:var(--warn-bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.ask p{margin:0 0 8px;font-size:14px}
+.ask .row{margin:0}
+.skipped{color:var(--muted);font-size:13.5px}
+.badge.ask-b{background:var(--warn-bg);color:var(--warn)}
 </style>
 </head>
 <body>
@@ -101,12 +114,12 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
 </header>
 
 <div class="grid">
-  <div>
+  <div class="side">
     <div class="card">
       <h2>1 · References or sermon text</h2>
       <textarea id="input" placeholder="John 3:16&#10;Romans 8:28, 31-39&#10;Psalm 23 (KJV)&#10;&#10;…or paste a whole sermon here"></textarea>
       <div class="row">
-        <label class="filebtn"><input type="file" id="file" accept=".pdf,.docx,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>Upload sermon (PDF, Word, .txt)</label>
+        <label class="filebtn"><input type="file" id="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden>Upload sermon (PDF, Word, .txt, photo)</label>
         <span id="fileStatus" class="status"></span>
       </div>
       <div class="row chips">
@@ -122,27 +135,29 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
           <option value="BSB">BSB · Berean Standard</option>
           <option value="KJV">KJV · King James</option>
           <option value="ASV">ASV · American Standard</option>
-          <optgroup label="Paste from Bible.com">
-            <option value="NIV">NIV · New International</option>
-            <option value="ESV">ESV · English Standard</option>
-            <option value="NKJV">NKJV · New King James</option>
-            <option value="NLT">NLT · New Living</option>
-            <option value="CSB">CSB · Christian Standard</option>
-            <option value="NASB">NASB · New American Standard</option>
-            <option value="AMP">AMP · Amplified</option>
-            <option value="MSG">MSG · The Message</option>
-            <option value="NET">NET · New English Translation</option>
-          </optgroup>
+          <optgroup label="Added by you" id="myVersions" hidden></optgroup>
+          <optgroup label="Paste from Bible.com" id="yvVersions"></optgroup>
+          <option value="__other">Other version on Bible.com…</option>
         </select>
       </div>
-      <div class="note">BSB, KJV and ASV are built in. For NIV, ESV and other versions, each passage gets a button that opens it on Bible.com; copy the verses there and paste them back into the box under that passage. A version tag in your text (e.g. "John 3:16 NIV") overrides the default for that reference. Licensed versions always keep their initials on each slide, as the publishers' church-use terms require.</div>
+      <div class="addver" id="addVer" hidden>
+        <label for="verInput">Type the version's abbreviation or name, as Bible.com shows it</label>
+        <div class="row" style="margin:6px 0 0">
+          <input id="verInput" list="verList" placeholder="e.g. TLV, Geneva, NKJV" autocomplete="off">
+          <datalist id="verList"></datalist>
+          <button class="small primary" id="verAdd">Add</button>
+          <button class="small" id="verCancel">Cancel</button>
+        </div>
+        <div class="status" id="verStatus"></div>
+      </div>
+      <div class="note">BSB, KJV and ASV are built in. For NIV, ESV and other versions, each passage gets a button that opens it on Bible.com; copy the verses there and paste them back into the box under that passage. Don't see your version? Choose <b>Other version on Bible.com…</b> at the bottom of the menu; once added, it stays in the menu on this computer. A version tag in your text (e.g. "John 3:16 NIV") overrides the default for that reference. Licensed versions always keep their initials on each slide, as the publishers' church-use terms require.</div>
     </div>
 
     <div class="card" style="margin-top:18px">
       <h2>2 · Slide options</h2>
       <div class="opts">
         <label class="blk">Verses per slide
-          <select id="mode"><option value="fill">Fit several verses per slide</option><option value="one">One verse per slide</option></select>
+          <select id="mode"><option value="one" selected>One verse per slide</option><option value="fill">Fit several verses per slide</option></select>
         </label>
         <label class="blk">Max characters per slide
           <input type="number" id="max" min="80" max="600" step="10" value="280">
@@ -169,7 +184,7 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
         <li>Tap <b>Copy all slides</b> (or a single passage's <b>Copy</b> button).</li>
         <li>In ProPresenter: <b>File → Import → Text from Clipboard</b>. Or, if you downloaded the .txt, use <b>File → Import → File</b>.</li>
         <li>Set <b>Slides delimited by: Paragraph Break</b>, delimiters per slide: <b>1</b>. That turns each blank line into a new slide.</li>
-        <li>Choose your Scripture theme, pick a library or playlist, and import.</li>
+        <li>For the theme, choose <b>Black</b>, then <b>Scripture</b>. Pick a library or playlist, and import.</li>
       </ol>
     </div>
   </div>
@@ -200,6 +215,71 @@ const cache = {}, loading = {};
 let look = 'main', lastPassages = [], lastWarns = [];
 const pasted = (() => { try { return JSON.parse(localStorage.getItem('ssp-pasted') || '{}'); } catch (e) { return {}; } })();
 const savePasted = () => { try { localStorage.setItem('ssp-pasted', JSON.stringify(pasted)); } catch (e) {} };
+// Whole-chapter references ("in Acts 2, it says…"): label -> 'all' | 'skip'. Kept while the page is open.
+const chapterChoice = {};
+
+// ---- versions: Bible.com menu, plus ones the user adds (saved on this computer) ----
+const MY_KEY = 'ssp-my-versions';
+const myVersions = (() => { try { return JSON.parse(localStorage.getItem(MY_KEY) || '[]'); } catch (e) { return []; } })();
+const myGroup = $('myVersions');
+function verOption(v) { const o = document.createElement('option'); o.value = v.code; o.textContent = `${v.code} · ${v.name}`; return o; }
+function buildVersionMenu() {
+  myVersions.forEach(v => { const up = v.code.toUpperCase(); if (!BIBLE_COM[up]) BIBLE_COM[up] = { ...v, url: v.code }; });
+  addVersionTags(myVersions.map(v => v.code));
+  myGroup.innerHTML = ''; myVersions.forEach(v => myGroup.appendChild(verOption(v)));
+  if (myVersions.length) { myGroup.hidden = false; if (!myGroup.isConnected) $('trans').insertBefore(myGroup, $('yvVersions')); }
+  else myGroup.remove();
+  const yv = $('yvVersions'); yv.innerHTML = '';
+  MENU_VERSIONS.forEach(c => { const v = BIBLE_COM[c.toUpperCase()]; if (v) yv.appendChild(verOption(v)); });
+  $('verList').innerHTML = Object.values(BIBLE_COM).filter(v => v.code !== 'NASB')
+    .map(v => `<option value="${escHtml(v.code)}">${escHtml(v.name)}</option>`).join('');
+}
+buildVersionMenu();
+
+// Finds a version by abbreviation or name: in the built-in Bible.com list first, then Bible.com's live list
+// (for versions added since this page was made). Returns { version } or { choices } or {}.
+async function findVersion(q) {
+  q = q.trim().replace(/\s+/g, ' ');
+  if (!q) return {};
+  const up = q.toUpperCase(), canon = canonVersion(q);
+  if (canon && BIBLE_COM[canon.toUpperCase()]) return { version: BIBLE_COM[canon.toUpperCase()] };
+  const search = list => {
+    const exact = list.find(v => v.code.toUpperCase() === up || v.name.toUpperCase() === up);
+    if (exact) return { version: exact };
+    const some = list.filter(v => v.name.toUpperCase().includes(up) || v.code.toUpperCase().startsWith(up));
+    return some.length === 1 ? { version: some[0] } : some.length ? { choices: some } : null;
+  };
+  const local = search(Object.values(BIBLE_COM).filter(v => v.code !== 'NASB'));
+  if (local && local.version) return local;
+  try {
+    const r = await fetch('https://nodejs.bible.com/api/bible/versions/3.1?language_tag=eng&type=all');
+    const live = (await r.json()).versions.map(x => ({ id: x.id, code: x.local_abbreviation, name: x.local_title }));
+    return search(live) || local || {};
+  } catch (e) { return local || { offline: true }; }
+}
+let lastTrans = $('trans').value;
+$('trans').addEventListener('change', e => {
+  if ($('trans').value !== '__other') { lastTrans = $('trans').value; return; }
+  e.stopImmediatePropagation();                       // don't run with "__other" selected
+  $('trans').value = lastTrans;
+  $('addVer').hidden = false; $('verStatus').textContent = ''; $('verInput').value = ''; $('verInput').focus();
+});
+$('verCancel').addEventListener('click', () => { $('addVer').hidden = true; });
+$('verInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('verAdd').click(); } });
+$('verAdd').addEventListener('click', async () => {
+  const q = $('verInput').value, st = $('verStatus');
+  if (!q.trim()) { st.textContent = 'Type an abbreviation like TLV, or part of a name like Geneva.'; return; }
+  st.textContent = 'Looking on Bible.com…';
+  const r = await findVersion(q);
+  if (r.choices) { st.textContent = `More than one match: ${r.choices.slice(0, 8).map(v => v.code).join(', ')}${r.choices.length > 8 ? '…' : ''}. Type the abbreviation you want.`; return; }
+  if (!r.version) { st.textContent = r.offline ? 'Couldn’t reach Bible.com to check. Check your connection and try again.' : `“${q.trim()}” isn’t an English version on Bible.com. Check the spelling, or pick from the list as you type.`; return; }
+  const v = r.version, inMenu = [...$('trans').options].some(o => o.value === v.code);
+  if (!inMenu) { myVersions.push({ id: v.id, code: v.code, name: v.name }); try { localStorage.setItem(MY_KEY, JSON.stringify(myVersions)); } catch (e) {} buildVersionMenu(); }
+  $('trans').value = v.code; lastTrans = v.code;
+  try { localStorage.setItem('ssp-trans', v.code); } catch (e) {}
+  $('addVer').hidden = true; st.textContent = '';
+  run();
+});
 
 function loadBible(code) {
   if (cache[code]) return Promise.resolve(cache[code]);
@@ -225,6 +305,7 @@ const isFree = v => !!AVAILABLE[v];
 // builds p.slides / p.note for a passage from its verses or pasted text
 function makeSlides(p, o) {
   p.note = '';
+  if (p.chapter && chapterChoice[p.label] === 'skip') { p.slides = []; return; } // left out as just a mention
   const o2 = isFree(p.version) ? o : { ...o, refVersion: true }; // licensed text: version initials on every slide
   if (p.mode === 'builtin') { p.slides = buildSlides(p, o2); return; }
   const raw = pasted[p.key] || '';
@@ -262,12 +343,14 @@ async function run() {
   if (id !== runId) return;
   const warns = [], passages = [];
   for (const r of refs) {
-    const free = isFree(r.use);
-    const { verses, problems } = resolve(bibles[free ? r.use : 'BSB'], r);
+    const free = isFree(r.use), bible = bibles[free ? r.use : 'BSB'];
+    const { verses, problems } = resolve(bible, r);
     const label = `${bookLabel(r.book, true)} ${prettySpec(r.spec)}`;
     problems.forEach(p => warns.push(`${label}: ${p}.`));
     if (!verses.length) continue;
     const p = { book: r.book, label, version: r.use, mode: free ? 'builtin' : 'paste', key: label + '|' + r.use };
+    // "Acts 2" or "Genesis 1-3" with no verse numbers: included, with a button to leave it out if it's only a mention
+    if (!r.spec.includes(':') && bible[r.book].length > 1) p.chapter = { verses: verses.length, chapters: new Set(verses.map(v => v.c)).size };
     if (free) p.verses = verses;
     else { p.expected = verses.map(v => ({ c: v.c, v: v.v })); p.links = passageLinks(r.book, p.expected, r.use, label); }
     makeSlides(p, o);
@@ -280,9 +363,11 @@ function passageText(p, o) { return p.slides.map(s => slideText(s, o.refPos === 
 
 function updateSummaryAndOut(o) {
   const total = lastPassages.reduce((n, p) => n + p.slides.length, 0);
-  const waiting = lastPassages.filter(p => p.mode === 'paste' && !p.slides.length).length;
+  const waiting = lastPassages.filter(p => needsPaste(p) && !p.slides.length).length;
+  const asks = lastPassages.filter(p => chapterState(p) === 'ask').length;
   $('summary').textContent = lastPassages.length
     ? `${lastPassages.length} passage${lastPassages.length > 1 ? 's' : ''} · ${total} slide${total !== 1 ? 's' : ''}` + (waiting ? ` · ${waiting} waiting for pasted text` : '')
+      + (asks ? ` · ${asks} whole chapter${asks > 1 ? 's' : ''} to answer` : '')
     : '';
   $('out').value = lastPassages.filter(p => p.slides.length).map(p => passageText(p, o)).join('\n\n');
 }
@@ -293,25 +378,64 @@ function render(passages, warns, o) {
   updateSummaryAndOut(o);
   renderTodo();
   if (!passages.length) { $('results').innerHTML = `<div class="empty">Your slides will show up here.</div>`; return; }
-  $('results').innerHTML = passages.map((p, i) => `
-    <div class="passage" id="p${i}">
-      <div class="phead"><div><strong>${escHtml(p.label)}</strong><span class="meta" id="meta${i}">${metaText(p)}</span> <span id="badge${i}">${badge(p)}</span></div>
-      <div><span class="copied" id="cp${i}"></span><button class="small" data-copy="${i}">Copy</button></div></div>
-      ${p.mode === 'paste' ? pasteBox(p, i) : ''}
+  $('results').innerHTML = passages.map((p, i) => passageHtml(p, i, o)).join('');
+}
+// null (not a whole chapter), 'all' (the default) or 'skip'
+const chapterState = p => p.chapter ? (chapterChoice[p.label] || 'all') : null;
+function chapterWords(p) {
+  const c = p.chapter;
+  return c.chapters > 1 ? `${c.chapters} whole chapters (${c.verses} verses)` : `a whole chapter (${c.verses} verses)`;
+}
+function passageHtml(p, i, o) {
+  const st = chapterState(p);
+  let body;
+  if (st === 'ask') body = `<div class="ask"><p><b>${escHtml(p.label)} is ${chapterWords(p)}.</b> Put all of it on slides, or is it just something the sermon mentions?</p>
+      <div class="row"><button class="small primary" data-chap="${i}" data-choice="all">Include all ${p.chapter.verses} verses</button><button class="small" data-chap="${i}" data-choice="skip">Just a mention, leave it out</button></div></div>`;
+  else if (st === 'skip') body = `<div class="skipped">Left out as just a mention. <button class="small" data-chap="${i}" data-choice="all">Include all ${p.chapter.verses} verses instead</button></div>`;
+  else body = `${p.mode === 'paste' ? pasteBox(p, i) : ''}
       <div class="pnote" id="note${i}">${escHtml(p.note || '')}</div>
       <div class="slides" id="sl${i}">${slidesHtml(p, o)}</div>
-    </div>`).join('');
+      ${st === 'all' ? `<div class="row"><button class="small" data-chap="${i}" data-choice="skip">Leave this chapter out (just a mention)</button></div>` : ''}`;
+  return `<div class="passage" id="p${i}">
+      <div class="phead"><div><strong>${escHtml(p.label)}</strong><span class="meta" id="meta${i}">${metaText(p)}</span> <span id="badge${i}">${badge(p)}</span></div>
+      ${st === 'ask' || st === 'skip' ? '' : `<div><span class="copied" id="cp${i}"></span><button class="small" data-copy="${i}">Copy</button></div>`}</div>
+      ${body}
+    </div>`;
 }
-const isDone = p => p.mode !== 'paste' || p.slides.length > 0;
-const badge = p => p.mode !== 'paste' ? '' : (p.slides.length ? '<span class="badge ok">✓ Done</span>' : '<span class="badge todo">Needs paste</span>');
+const needsPaste = p => p.mode === 'paste' && chapterChoice[p.label] !== 'skip';
+const badge = p => {
+  const st = chapterState(p);
+  if (st === 'ask') return '<span class="badge ask-b">Whole chapter?</span>';
+  if (st === 'skip') return '';
+  return !needsPaste(p) ? '' : (p.slides.length ? '<span class="badge ok">✓ Done</span>' : '<span class="badge todo">Needs paste</span>');
+};
 function renderTodo() {
-  const need = lastPassages.map((p, i) => ({ p, i })).filter(x => x.p.mode === 'paste');
-  if (!need.length) { $('todo').innerHTML = ''; return; }
-  const done = need.filter(x => x.p.slides.length).length;
-  $('todo').innerHTML = `<div class="todohead">${done === need.length ? '✓ All pasted — every slide is ready to copy.' : `Paste needed: <b>${done} of ${need.length}</b> done`}</div>
+  const all = lastPassages.map((p, i) => ({ p, i }));
+  const asks = all.filter(x => chapterState(x.p) === 'ask'), need = all.filter(x => needsPaste(x.p));
+  let html = '';
+  if (asks.length) html += `<div class="todohead">Whole chapter${asks.length > 1 ? 's' : ''} to answer: <b>${asks.length}</b>. Include ${asks.length > 1 ? 'them' : 'it'}, or leave ${asks.length > 1 ? 'them' : 'it'} out if just mentioned in the sermon.</div>
+    <div class="todochips">${asks.map(x => `<a href="#p${x.i}" data-jump="${x.i}" class="chip">○ ${escHtml(x.p.label)}</a>`).join('')}</div>
+    ${asks.length > 1 ? `<div class="row" style="margin:8px 0 0"><button class="small" data-allchap="all">Include all of them</button><button class="small" data-allchap="skip">Leave all of them out</button></div>` : ''}`;
+  if (need.length) {
+    const done = need.filter(x => x.p.slides.length).length;
+    html += `<div class="todohead" ${asks.length ? 'style="margin-top:10px"' : ''}>${done === need.length ? '✓ All pasted — every slide is ready to copy.' : `Paste needed: <b>${done} of ${need.length}</b> done`}</div>
     <div class="todochips">${need.map(x => `<a href="#p${x.i}" data-jump="${x.i}" class="chip ${x.p.slides.length ? 'ok' : ''}">${x.p.slides.length ? '✓' : '○'} ${escHtml(x.p.label)} ${x.p.version}</a>`).join('')}</div>`;
+  }
+  $('todo').innerHTML = html;
 }
-const metaText = p => `${p.version}${p.mode === 'paste' ? ' · pasted' : ''} · ${p.slides.length} slide${p.slides.length !== 1 ? 's' : ''}`;
+const metaText = p => {
+  const st = chapterState(p);
+  if (st === 'ask' || st === 'skip') return `${p.version} · ${st === 'skip' ? 'left out' : 'waiting for your answer'}`;
+  return `${p.version}${p.mode === 'paste' ? ' · pasted' : ''} · ${p.slides.length} slide${p.slides.length !== 1 ? 's' : ''}`;
+};
+function setChapterChoice(indexes, choice) {
+  const o = opts();
+  indexes.forEach(i => { const p = lastPassages[i]; chapterChoice[p.label] = choice; makeSlides(p, o); });
+  // a label can appear more than once (other versions), so refresh every passage with that label
+  const labels = new Set(indexes.map(i => lastPassages[i].label));
+  lastPassages.forEach((p, i) => { if (!labels.has(p.label)) return; makeSlides(p, o); const el = $('p' + i); if (el) el.outerHTML = passageHtml(p, i, o); });
+  updateSummaryAndOut(o); renderTodo();
+}
 function slidesHtml(p, o) { return p.slides.map((s, j) => slideHtml(s, j + 1, o, p)).join(''); }
 
 function pasteBox(p, i) {
@@ -395,6 +519,14 @@ $('results').addEventListener('click', async e => {
     hint.textContent = 'Your browser blocked that — tap the box and paste (⌘V / Ctrl+V, or long-press → Paste).';
   }
 });
+$('results').addEventListener('click', e => {
+  const b = e.target.closest('[data-chap]'); if (!b) return;
+  setChapterChoice([+b.dataset.chap], b.dataset.choice);
+});
+$('todo').addEventListener('click', e => {
+  const b = e.target.closest('[data-allchap]'); if (!b) return;
+  setChapterChoice(lastPassages.map((p, i) => i).filter(i => chapterState(lastPassages[i]) === 'ask'), b.dataset.allchap);
+});
 $('todo').addEventListener('click', e => {
   const a = e.target.closest('[data-jump]'); if (!a) return;
   e.preventDefault(); $('p' + a.dataset.jump).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -415,8 +547,21 @@ $('download').addEventListener('click', () => {
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 }
-async function fileToText(file) {
+// Scanned pages are pictures with no text in them, so read them with OCR (Tesseract.js, loaded from
+// jsDelivr only when needed; the file itself never leaves this computer).
+const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+let ocrWorker = null;
+async function ocr(image) {
+  if (!window.Tesseract) await loadScript(TESSERACT);
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker('eng');
+  return (await ocrWorker.recognize(image)).data.text;
+}
+async function fileToText(file, status = () => {}) {
   const name = file.name.toLowerCase();
+  if (/\.(png|jpe?g|webp|bmp|gif)$/.test(name)) {
+    status('Reading the text in ' + file.name + '…');
+    return await ocr(file);
+  }
   if (name.endsWith('.docx')) {
     if (!window.mammoth) await loadScript('lib/mammoth.browser.min.js');
     const r = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
@@ -428,10 +573,21 @@ async function fileToText(file) {
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     const pages = [];
     for (let n = 1; n <= pdf.numPages; n++) {
-      const tc = await (await pdf.getPage(n)).getTextContent();
+      const page = await pdf.getPage(n);
+      const tc = await page.getTextContent();
       let line = '', out = [];
       for (const it of tc.items) { line += it.str; if (it.hasEOL) { out.push(line); line = ''; } else if (!/\s$/.test(it.str)) line += ' '; }
-      out.push(line); pages.push(out.join('\n'));
+      out.push(line);
+      let text = out.join('\n');
+      if (text.replace(/\s/g, '').length < 20) {            // a scanned page: no real text layer
+        status(`Reading scanned page ${n} of ${pdf.numPages}…`);
+        const vp = page.getViewport({ scale: 2.5 });
+        const canvas = document.createElement('canvas');
+        canvas.width = vp.width; canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        text = await ocr(canvas);
+      }
+      pages.push(text);
     }
     return pages.join('\n\n');
   }
@@ -440,12 +596,17 @@ async function fileToText(file) {
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   $('fileStatus').textContent = 'Reading ' + f.name + '…';
-  try { $('input').value = await fileToText(f); $('fileStatus').textContent = 'Loaded ' + f.name; run(); }
+  try {
+    const text = await fileToText(f, s => ($('fileStatus').textContent = s));
+    $('input').value = text;
+    $('fileStatus').textContent = text.trim() ? 'Loaded ' + f.name : 'No text found in ' + f.name + '. Try copying the text and pasting it instead.';
+    run();
+  }
   catch (err) { $('fileStatus').textContent = 'Couldn’t read that file. Try copying the text and pasting it instead.'; }
   e.target.value = '';
 });
 $('copyAll').addEventListener('click', () => copyText($('out').value, $('copiedAll')));
-try { const saved = localStorage.getItem('ssp-trans'); if (saved && [...$('trans').options].some(o => o.value === saved)) $('trans').value = saved; } catch (e) {}
+try { const saved = localStorage.getItem('ssp-trans'); if (saved && saved !== '__other' && [...$('trans').options].some(o => o.value === saved)) $('trans').value = lastTrans = saved; } catch (e) {}
 $('trans').addEventListener('change', () => { try { localStorage.setItem('ssp-trans', $('trans').value); } catch (e) {} });
 loadBible('BSB').catch(() => {});
 </script>

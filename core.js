@@ -68,7 +68,26 @@ const BOOKS = [
   ['Revelation',0,['Revelation','Revelations','Rev','Rv','Re']],
 ];
 const AVAILABLE = { BSB: 'Berean Standard Bible', KJV: 'King James Version', ASV: 'American Standard Version' };
-const KNOWN_VERSIONS = ['NKJV','NASB95','NASB','NIRV','NRSVUE','NRSV','HCSB','NLT','NIV','ESV','CSB','RSV','AMPC','AMP','MSG','NET','WEB','CEV','GNT','GNB','TPT','LSB','YLT','BBE','NCV','ERV','KJV','BSB','ASV','ISV','CEB','NABRE','NAB','TLB','LEB','NOG','MEV','ICB','EHV','BSB'];
+// Every English version on Bible.com (YouVersion): id:abbreviation:name. Refresh with
+// https://nodejs.bible.com/api/bible/versions/3.1?language_tag=eng&type=all
+const BIBLE_COM_LIST = `4670:AFINTEXP:African International New Testament Explanatory Paraphrase (American English Edition)|4669:AFINTLIT:African International New Testament Literal Translation (British English Edition)|4253:AFV:A Faithful Version|1588:AMP:Amplified Bible|8:AMPC:Amplified Bible, Classic Edition|12:ASV:American Standard Version|31:BOOKS:The Books of the Bible NT|3034:BSB:Berean Standard Bible|37:CEB:Common English Bible|392:CEV:Contemporary English Version|303:CEVDCI:Contemporary English Version Interconfessional Edition|294:CEVUK:Contemporary English Version (Anglicised) 2012|1275:CJB:Complete Jewish Bible|42:CPDV:Catholic Public Domain Version|1713:CSB:Christian Standard Bible|4124:CSBA:Christian Standard Bible Anglicised|478:DARBY:Darby's Translation 1890|55:DRC1752:Douay-Rheims Challoner Revision 1752 ✠|2079:EASY:EasyEnglish Bible 2024|4224:EHV:Evangelical Heritage Version - 2021|406:ERV:Holy Bible Easy-to-Read Version|59:ESV:English Standard Version 2025|4765:ESVUK25:Anglicised English Standard Version 2025|1932:FBV:Free Bible Version|4926:FHB:Father's Heart Bible™ in Divine Voice™ Color|3633:FNVNT:First Nations Version|416:GNBDC:Good News Bible (British) with DC section 2017|431:GNBDK:Good News Bible (British) Catholic Edition 2017|296:GNBUK:Good News Bible (British Version) 2017|68:GNT:Good News Translation|69:GNTD:Good News Translation (US Version)|2163:GNV:Geneva Bible|70:GW:GOD'S WORD|1047:GWC:St Paul from the Trenches 1916|72:HCSB:Holman Christian Standard Bible|1359:ICB:International Children’s Bible|1077:JUB:Jubilee Bible|1:KJV:King James Version|546:KJVAAE:King James Version with Apocrypha, American Edition|547:KJVAE:King James Version, American Edition|90:LEB:Lexham English Bible|3345:LSB:Legacy Standard Bible|2660:LSV:Literal Standard Version|1171:MEV:Modern English Version|4540:MP1562:Metrical Psalms and Scripture Selections 1562 (Sternhold and Hopkins)|1365:MP1650:Psalms of David in Metre 1650 (Scottish Psalter)|2593:MP1696:Metrical Psalms and Scripture Selections 1698 (Brady & Tate)|3051:MP1781:Scottish Metrical Paraphrases 1781|4754:MSB:Majority Standard Bible|97:MSG:The Message|463:NABRE:New American Bible, revised edition|100:NASB1995:New American Standard Bible - NASB 1995|2692:NASB2020:New American Standard Bible - NASB|105:NCV:New Century Version|107:NET:New English Translation|110:NIrV:New International Reader’s Version|111:NIV:New International Version|113:NIVUK:New International Version (Anglicised)|114:NKJV:New King James Version|116:NLT:New Living Translation|4249:NLTCE:New Living Translation Catholic Edition|2135:NMV:New Messianic Version Bible|2015:NRSV-CI:New Revised Standard Version Catholic Interconfessional|3523:NRSVUE:New Revised Standard Version Updated Edition 2021|4732:NTFE:The New Testament for Everyone|3915:OYBCENGL:The third line (in English) translating the meaning of each word in the Orthodox Yiddish Brit Chadashah (New Testament)|4557:OYTNKHEG:English word for word translation of Orthodox Yiddish Tanakh (OYTANAKH)|4070:OYTORHEG:Translation into English of Orthodox Yiddish Torah (OYTORAH)|2530:PEV:Plain English Version|2753:RAD:Radiate New Testament|2020:RSV:Revised Standard Version|2017:RSV-C:Revised Standard Version Old Tradition 1952|3548:RSVCI:Revised Standard Version|477:RV1885:Revised Version 1885|1922:RV1895:Revised Version with Apocrypha 1885, 1895|3427:TCENT:The Text-Critical English New Testament|3010:TEG:Isaiah 1830, 1842 (John Jones alias Ioan Tegid)|314:TLV:Tree of Life Version|130:TOJB2011:The Orthodox Jewish Bible|1849:TPT:The Passion Translation (In Review)|316:TS2009:The Scriptures 2009|2407:WBMS:Wycliffe's Bible with Modern Spelling|1204:WEBBE:World English Bible British Edition|206:WEBUS:World English Bible, American English Edition, without Strong's Numbers|1209:WMB:World Messianic Bible|1207:WMBBE:World Messianic Bible British Edition|4108:YALL:Y'all Version Bible|821:YLT98:Young's Literal Translation 1898|4829:YW:YAHWEH'S WORD`;
+const BIBLE_COM = {};   // UPPERCASE code -> { id, code, name, url (code in Bible.com links) }
+BIBLE_COM_LIST.split('|').forEach(e => { const [id, code, name] = e.split(':'); BIBLE_COM[code.toUpperCase()] = { id: +id, code, name, url: code }; });
+BIBLE_COM.NASB = { ...BIBLE_COM.NASB2020, code: 'NASB', name: 'New American Standard Bible (2020)' };       // "NASB" means the current (2020) edition
+// Common misspellings and other names for a version
+const VERSION_ALIASES = { NASV: 'NASB', NSAB: 'NASB', NASB2020: 'NASB', NASB95: 'NASB1995', NIRV: 'NIrV', YLT: 'YLT98', WEB: 'WEBUS', NRSVUE: 'NRSVUE' };
+// Versions offered in the menu (more can be added from the full Bible.com list)
+const MENU_VERSIONS = ['NIV','ESV','NKJV','NLT','CSB','NASB','NASB1995','AMP','AMPC','MSG','NET','NRSVUE','RSV','LSB','CEV','GNT','NIrV','CEB','TPT','HCSB','LEB','MEV','CJB','TLV','ICB','ERV','GW','NCV'];
+// Turns a typed or tagged version into the code used everywhere ("niv" -> "NIV", "NASV" -> "NASB"), or null
+function canonVersion(v) {
+  if (!v) return null;
+  const up = v.toUpperCase();
+  const alias = VERSION_ALIASES[up];
+  if (alias) return BIBLE_COM[alias.toUpperCase()] ? BIBLE_COM[alias.toUpperCase()].code : alias;
+  if (BIBLE_COM[up]) return BIBLE_COM[up].code;
+  return KNOWN_VERSIONS.includes(up) ? up : null;
+}
+const KNOWN_VERSIONS = ['NASV','NSAB','NASB1995','NASB2020','TLV','CJB','GW','NKJV','NASB95','NASB','NIRV','NRSVUE','NRSV','HCSB','NLT','NIV','ESV','CSB','RSV','AMPC','AMP','MSG','NET','WEB','CEV','GNT','GNB','TPT','LSB','YLT','BBE','NCV','ERV','KJV','BSB','ASV','ISV','CEB','NABRE','NAB','TLB','LEB','NOG','MEV','ICB','EHV','BSB'];
 
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stemKey = new Map(); // "num|stem" -> book index
@@ -89,15 +108,18 @@ const PT = String.raw`${D}(?:[ \t]*:[ \t]*${D})?[ab]?`;
 const PT_END = String.raw`${D}(?::${D})?[ab]?`;
 const RANGE = String.raw`${PT}(?:[ \t]*[-–—]\s*${PT_END})?`; // "15:3-" may wrap onto the next line
 const PREFIX = String.raw`(?:(1st|2nd|3rd|First|Second|Third|III|II|I|[123])\s*\.?\s*)?`;
-const VERS_ALT = [...new Set(KNOWN_VERSIONS)].sort((a, b) => b.length - a.length).join('|');
+const tagAlt = extra => [...new Set([...KNOWN_VERSIONS, ...MENU_VERSIONS, ...extra].map(v => v.toUpperCase()))].sort((a, b) => b.length - a.length).map(esc).join('|');
 // Items after a comma, semicolon or "and" ("and 47" only when no word follows it). Only a lone 1, 2 or 3 can be the start of the next reference
 // ("John 3:16, 1 Cor 13"), so only that is checked against what follows; a range like "31-39" at the
 // end of a line is kept whole even when the next line starts with another reference.
 const LONE = String.raw`(?:[123](?!\d)[ab]?(?!\s*\.?\s*(?:${NUMSTEM_ALT})\b)(?!\s*[A-Za-z]{2,}\s+\d)|(?![123](?!\d))${D}[ab]?)`;
 const ITEM = String.raw`(?:${PT}[ \t]*[-–—]\s*${PT_END}|${D}[ \t]*:[ \t]*${D}[ab]?|${LONE})`;
-const REF_RE = new RegExp(
+const refRe = VERS_ALT => new RegExp(
   String.raw`(?<![A-Za-z0-9])${PREFIX}(${STEM_ALT})\.?\s*(${RANGE}(?:\s*[,;]\s*(?:and\s+|&\s*)?${ITEM}|[ \t]+(?:and|&)[ \t]+${ITEM}(?![ \t]*[A-Za-z]))*)(?:\s*,?\s*[(\[]?\s*(${VERS_ALT})\b\s*[)\]]?)?`,
   'gi');
+let REF_RE = refRe(tagAlt([]));
+// Versions the user added from Bible.com also count as tags after a reference ("John 3:16 TLV")
+function addVersionTags(codes) { REF_RE = refRe(tagAlt(codes)); }
 
 const NUMWORD = { '1':1,'2':2,'3':3,'i':1,'ii':2,'iii':3,'1st':1,'2nd':2,'3rd':3,'first':1,'second':2,'third':3 };
 
@@ -118,9 +140,10 @@ function findReferences(text) {
     if (!/^[A-Z]/.test(stem)) continue;                       // stems must be capitalized
     const hasColon = spec.includes(':');
     if ((stem.length <= 2 || /^(is|am)$/i.test(stem)) && !hasColon) continue; // too ambiguous without a verse
-    if (ver && ver !== ver.toUpperCase()) ver = null;         // "net" in prose
+    if (ver && ver !== ver.toUpperCase() && ver !== canonVersion(ver)) ver = null; // "net" in prose, but "NIrV" is fine
+    ver = canonVersion(ver);
     spec = spec.trim().replace(/[,;]\s*$/, '');
-    out.push({ book: idx, spec, version: ver ? ver.toUpperCase() : null, index: m.index + (usedPrefix || !pre ? 0 : full.indexOf(stem)), raw: full.trim() });
+    out.push({ book: idx, spec, version: ver || null, index: m.index + (usedPrefix || !pre ? 0 : full.indexOf(stem)), raw: full.trim() });
   }
   return out;
 }
@@ -263,8 +286,6 @@ if (typeof module !== 'undefined') module.exports = { findReferences, parseSpec,
 
 // ===== Licensed versions: link out to Bible.com, parse what the user pastes back =====
 const USFM = ['GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA','1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO','ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO','OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL','MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH','PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS','1PE','2PE','1JN','2JN','3JN','JUD','REV'];
-const YV_IDS = { NIV: 111, ESV: 59, NKJV: 114, NLT: 116, CSB: 1713, NASB: 2692, NASB2020: 2692, AMP: 1588, MSG: 97, NET: 107 };
-const YV_CODE = { NASB: 'NASB2020' };
 
 // contiguous runs per chapter -> one link each
 function passageLinks(book, expected, version, label) {
@@ -273,14 +294,15 @@ function passageLinks(book, expected, version, label) {
     const r = runs[runs.length - 1];
     if (r && r.c === x.c && x.v === r.v2 + 1) r.v2 = x.v; else runs.push({ c: x.c, v1: x.v, v2: x.v });
   }
-  const id = YV_IDS[version], code = YV_CODE[version] || version, name = bookLabel(book, true);
+  const yv = BIBLE_COM[String(version).toUpperCase()], name = bookLabel(book, true);
+  const id = yv && yv.id, code = yv && yv.url;
   const single = SINGLE.has(BOOKS[book][0]);
-  const yv = id ? runs.map(r => ({
+  const links = id ? runs.map(r => ({
     text: single ? `${name} ${r.v1}${r.v2 > r.v1 ? '–' + r.v2 : ''}` : `${name} ${r.c}:${r.v1}${r.v2 > r.v1 ? '–' + r.v2 : ''}`,
     url: `https://www.bible.com/bible/${id}/${USFM[book]}.${r.c}.${r.v1}${r.v2 > r.v1 ? '-' + r.v2 : ''}.${code}`
   })) : [];
   const bg = `https://www.biblegateway.com/passage/?search=${encodeURIComponent(label.replace(/–/g, '-'))}&version=${encodeURIComponent(version)}`;
-  return { yv, bg };
+  return { yv: links, bg };
 }
 
 function cleanPaste(text) {
@@ -337,4 +359,4 @@ function parsePasted(text, expected) {
   return { verses, numbered: true };
 }
 
-if (typeof module !== 'undefined') Object.assign(module.exports, { passageLinks, parsePasted, cleanPaste, YV_IDS });
+if (typeof module !== 'undefined') Object.assign(module.exports, { passageLinks, parsePasted, cleanPaste, BIBLE_COM, MENU_VERSIONS, canonVersion, addVersionTags });
