@@ -83,15 +83,20 @@ BOOKS.forEach(([name, num, stems], i) => {
 const altOf = set => [...set].sort((a, b) => b.length - a.length).map(s => esc(s).replace(/ /g, '\\s+')).join('|');
 const STEM_ALT = altOf(allStems), NUMSTEM_ALT = altOf(numStems);
 const D = String.raw`\d{1,3}(?!\d)`;
-// A reference never spans a line break, and a range's end only counts as chapter:verse when the colon
+// A reference never breaks a line before its dash or around a colon, and a range's end only counts as chapter:verse when the colon
 // is tight ("3:16-4:2"), so "Zechariah 11:12-13: 30 pieces of silver" stops at verse 13.
 const PT = String.raw`${D}(?:[ \t]*:[ \t]*${D})?[ab]?`;
 const PT_END = String.raw`${D}(?::${D})?[ab]?`;
-const RANGE = String.raw`${PT}(?:[ \t]*[-–—][ \t]*${PT_END})?`;
+const RANGE = String.raw`${PT}(?:[ \t]*[-–—]\s*${PT_END})?`; // "15:3-" may wrap onto the next line
 const PREFIX = String.raw`(?:(1st|2nd|3rd|First|Second|Third|III|II|I|[123])\s*\.?\s*)?`;
 const VERS_ALT = [...new Set(KNOWN_VERSIONS)].sort((a, b) => b.length - a.length).join('|');
+// Items after a comma, semicolon or "and" ("and 47" only when no word follows it). Only a lone 1, 2 or 3 can be the start of the next reference
+// ("John 3:16, 1 Cor 13"), so only that is checked against what follows; a range like "31-39" at the
+// end of a line is kept whole even when the next line starts with another reference.
+const LONE = String.raw`(?:[123](?!\d)[ab]?(?!\s*\.?\s*(?:${NUMSTEM_ALT})\b)(?!\s*[A-Za-z]{2,}\s+\d)|(?![123](?!\d))${D}[ab]?)`;
+const ITEM = String.raw`(?:${PT}[ \t]*[-–—]\s*${PT_END}|${D}[ \t]*:[ \t]*${D}[ab]?|${LONE})`;
 const REF_RE = new RegExp(
-  String.raw`(?<![A-Za-z0-9])${PREFIX}(${STEM_ALT})\.?\s*(${RANGE}(?:\s*[,;]\s*(?:and\s+|&\s*)?${RANGE}(?!\s*\.?\s*(?:${NUMSTEM_ALT})\b)(?!\s*[A-Za-z]{2,}\s+\d))*)(?:\s*,?\s*[(\[]?\s*(${VERS_ALT})\b\s*[)\]]?)?`,
+  String.raw`(?<![A-Za-z0-9])${PREFIX}(${STEM_ALT})\.?\s*(${RANGE}(?:\s*[,;]\s*(?:and\s+|&\s*)?${ITEM}|[ \t]+(?:and|&)[ \t]+${ITEM}(?![ \t]*[A-Za-z]))*)(?:\s*,?\s*[(\[]?\s*(${VERS_ALT})\b\s*[)\]]?)?`,
   'gi');
 
 const NUMWORD = { '1':1,'2':2,'3':3,'i':1,'ii':2,'iii':3,'1st':1,'2nd':2,'3rd':3,'first':1,'second':2,'third':3 };
@@ -122,6 +127,7 @@ function findReferences(text) {
 
 // spec -> list of ranges {c1,v1,c2,v2} (v null => whole chapter)
 function parseSpec(spec) {
+  spec = spec.replace(/\s+(?:and|&)\s+(?=\d)/gi, ', '); // "38, 41 and 47"
   const parts = spec.split(/\s*([,;])\s*/);
   const ranges = [];
   let verseMode = false, cur = null;
