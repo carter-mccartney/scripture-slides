@@ -96,6 +96,9 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
   .wrap{padding-bottom:12px}  /* so the stuck column isn't pushed up at the very bottom */
   .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
 }
+.dropzone{position:fixed;inset:0;z-index:50;pointer-events:none;display:flex;align-items:center;justify-content:center;background:rgba(10,12,18,.55)}
+.dropzone[hidden]{display:none}
+.dropzone div{background:var(--card);color:var(--ink);border:2px dashed var(--accent);border-radius:14px;padding:28px 36px;font-size:20px;font-weight:600}
 .addver{margin:4px 0 6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 .addver label{font-size:13px;color:var(--muted)}
 .addver input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1;min-width:160px}
@@ -107,6 +110,7 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
 </style>
 </head>
 <body>
+<div id="dropzone" class="dropzone" hidden><div>Drop the file anywhere to read it</div></div>
 <div class="wrap">
 <header>
   <h1>Scripture Slides for ProPresenter</h1>
@@ -119,8 +123,8 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
       <h2>1 · References or sermon text</h2>
       <textarea id="input" placeholder="John 3:16&#10;Romans 8:28, 31-39&#10;Psalm 23 (KJV)&#10;&#10;…or paste a whole sermon here"></textarea>
       <div class="row">
-        <label class="filebtn"><input type="file" id="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden>Upload sermon (PDF, Word, .txt, photo)</label>
-        <span id="fileStatus" class="status"></span>
+        <label class="filebtn"><input type="file" id="file" multiple accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden>Upload sermon (PDF, Word, .txt, photo)</label>
+        <span id="fileStatus" class="status">or drag it anywhere onto this page</span>
       </div>
       <div class="row chips">
         <span class="status">Try:</span>
@@ -623,17 +627,59 @@ async function fileToText(file, status = () => {}) {
   }
   return await file.text();
 }
-$('file').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
-  $('fileStatus').textContent = 'Reading ' + f.name + '…';
-  try {
-    const text = await fileToText(f, s => ($('fileStatus').textContent = s));
-    $('input').value = text;
-    $('fileStatus').textContent = text.trim() ? 'Loaded ' + f.name : 'No text found in ' + f.name + '. Try copying the text and pasting it instead.';
-    run();
+// Files come in from the Upload button, a drop anywhere on the page, or a paste (Ctrl+V).
+const READABLE = /\.(pdf|docx|txt|md|png|jpe?g|webp|bmp|gif)$/i;
+const canRead = f => READABLE.test(f.name) || /^(application\/pdf|text\/plain|image\/)/.test(f.type);
+let loadId = 0;
+async function loadFiles(files) {
+  const id = ++loadId, say = t => { if (id === loadId) $('fileStatus').textContent = t; };
+  const texts = [], loaded = [], problems = [];
+  for (const f of files) {
+    if (/\.(msg|eml)$/i.test(f.name)) { problems.push('That was the whole email. Drag just the attachment instead.'); continue; }
+    if (!canRead(f)) { problems.push(`Can’t read ${f.name}. Use a PDF, Word (.docx), .txt or photo.`); continue; }
+    say('Reading ' + f.name + '…');
+    try {
+      const text = await fileToText(f, say);
+      if (text.trim()) { texts.push(text); loaded.push(f.name); }
+      else problems.push(`No text found in ${f.name}. Try copying the text and pasting it instead.`);
+    } catch (err) { problems.push(`Couldn’t read ${f.name}. Try copying the text and pasting it instead.`); }
+    if (id !== loadId) return; // another file was added meanwhile
   }
-  catch (err) { $('fileStatus').textContent = 'Couldn’t read that file. Try copying the text and pasting it instead.'; }
-  e.target.value = '';
+  if (texts.length) { $('input').value = texts.join('\n\n'); run(); }
+  say([loaded.length ? 'Loaded ' + loaded.join(', ') : '', ...problems].filter(Boolean).join(' · '));
+}
+$('file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) loadFiles(fs); });
+
+// Drag and drop. Without preventDefault on both dragover and drop, the browser opens the file itself.
+// Outlook sometimes hands over only a link to the attachment, which the page isn't allowed to open.
+let ownDrag = false; // text or a link dragged from this page: leave it to the browser
+const dragKind = dt => {
+  const t = [...dt.types];
+  return ownDrag ? null : t.includes('Files') ? 'file' : t.some(x => /^(downloadurl|text\/uri-list)$/i.test(x)) ? 'link' : null;
+};
+const showDrop = on => { $('dropzone').hidden = !on; };
+addEventListener('dragstart', () => { ownDrag = true; });
+addEventListener('dragend', () => { ownDrag = false; });
+for (const type of ['dragenter', 'dragover']) addEventListener(type, e => {
+  if (!dragKind(e.dataTransfer)) return;
+  e.preventDefault();
+  const ok = e.dataTransfer.effectAllowed; // the drop is refused if we ask for an effect the source doesn't offer
+  e.dataTransfer.dropEffect = /copy|all|uninitialized/i.test(ok) ? 'copy' : /move/i.test(ok) ? 'move' : 'link';
+  showDrop(true);
+});
+addEventListener('dragleave', e => { if (!e.relatedTarget) showDrop(false); });
+addEventListener('drop', e => {
+  showDrop(false);
+  if (!dragKind(e.dataTransfer)) return;
+  e.preventDefault();
+  const files = [...e.dataTransfer.files];
+  if (files.length) loadFiles(files);
+  else { loadId++; $('fileStatus').textContent = 'The browser only got a link, not the file. Save the attachment first, then drag it in from File Explorer.'; }
+});
+addEventListener('paste', e => {
+  const files = [...e.clipboardData.files];
+  if (!files.length || [...e.clipboardData.types].includes('text/plain')) return; // normal text paste
+  e.preventDefault(); loadFiles(files);
 });
 $('copyAll').addEventListener('click', () => copyText($('out').value, $('copiedAll')));
 try { const saved = localStorage.getItem('ssp-trans'); if (saved && saved !== '__other' && [...$('trans').options].some(o => o.value === saved)) $('trans').value = lastTrans = saved; } catch (e) {}
