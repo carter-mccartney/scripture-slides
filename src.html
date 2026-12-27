@@ -154,7 +154,7 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
         </div>
         <div class="status" id="verStatus"></div>
       </div>
-      <div class="note">BSB, KJV and ASV are built in. For NIV, ESV and other versions, each passage gets a button that opens it on Bible.com; copy the verses there and paste them back into the box under that passage. Don't see your version? Choose <b>Other version on Bible.com…</b> at the bottom of the menu; once added, it stays in the menu on this computer. A version tag in your text (e.g. "John 3:16 NIV") overrides the default for that reference. Licensed versions always keep their initials on each slide, as the publishers' church-use terms require.</div>
+      <div class="note">BSB, KJV and ASV are built in. For NIV, ESV and other versions, each passage gets a button that opens the chapter on Bible.com; copy that page and paste it into the box under the passage, and the site picks out the verses. Don't see your version? Choose <b>Other version on Bible.com…</b> at the bottom of the menu; once added, it stays in the menu on this computer. A version tag in your text (e.g. "John 3:16 NIV") overrides the default for that reference. Licensed versions always keep their initials on each slide, as the publishers' church-use terms require.</div>
     </div>
 
     <div class="card" style="margin-top:18px">
@@ -314,16 +314,18 @@ function makeSlides(p, o) {
   if (p.mode === 'builtin') { p.slides = buildSlides(p, o2); return; }
   const raw = pasted[p.key] || '';
   if (!raw.trim()) { p.slides = []; return; }
-  const r = parsePasted(raw, p.expected);
+  const r = parsePasted(raw, p.expected, p.chapterLen);
   if (r.verses.length) {
     p.slides = buildSlides({ book: p.book, verses: r.verses, version: p.version }, o2);
-    const got = new Set(r.verses.map(x => x.c + ':' + x.v));
+    const got = new Set(r.verses.flatMap(x => Array.from({ length: (x.v2 || x.v) - x.v + 1 }, (_, k) => x.c + ':' + (x.v + k))));
     const miss = p.expected.filter(x => !got.has(x.c + ':' + x.v));
-    if (miss.length && miss.length < p.expected.length) p.note = `Didn’t find verse ${miss.map(x => x.v).join(', ')} in the paste — check it, or that verse may not be in ${p.version}.`;
+    const absent = p.links.yv.filter((_, k) => { const c = Object.keys(p.chapterLen).map(Number)[k]; return !r.verses.some(x => x.c === c); });
+    if (absent.length) p.note = `Still to paste: ${absent.map(l => l.text).join(', ')}.`;
+    else if (miss.length && miss.length < p.expected.length) p.note = `Didn’t find verse ${miss.map(x => x.v).join(', ')} in the paste — check it, or that verse may not be in ${p.version}.`;
   } else {
     const chunks = splitLong(r.whole || cleanPaste(raw), o.max);
     p.slides = chunks.map(t => ({ body: t, ref: `${p.label} ${p.version}` }));
-    p.note = 'No verse numbers in the paste, so it was split by length. Copy with verse numbers on to get one verse per slide.';
+    p.note = 'No verse numbers in the paste, so it was split by length. Open the chapter link above, press Ctrl+A then Ctrl+C there, and paste again to get one verse per slide.';
   }
 }
 
@@ -356,7 +358,11 @@ async function run() {
     // "Acts 2" or "Genesis 1-3" with no verse numbers: included, with a button to leave it out if it's only a mention
     if (!r.spec.includes(':') && bible[r.book].length > 1) p.chapter = { verses: verses.length, chapters: new Set(verses.map(v => v.c)).size };
     if (free) p.verses = verses;
-    else { p.expected = verses.map(v => ({ c: v.c, v: v.v })); p.links = passageLinks(r.book, p.expected, r.use, label); }
+    else {
+      p.expected = verses.map(v => ({ c: v.c, v: v.v }));
+      p.chapterLen = Object.fromEntries(p.expected.map(v => [v.c, bible[r.book][v.c - 1].length]));
+      p.links = passageLinks(r.book, p.expected, r.use, label);
+    }
     makeSlides(p, o);
     passages.push(p);
   }
@@ -448,9 +454,9 @@ function pasteBox(p, i) {
       `<a class="alt" href="${escHtml(p.links.bg)}" target="_blank" rel="noopener">or Bible Gateway ↗</a>`
     : `<a href="${escHtml(p.links.bg)}" target="_blank" rel="noopener">${escHtml(p.label)} ${p.version} on Bible Gateway ↗</a>`;
   return `<div class="paste">
-    <div class="pstep"><b>1.</b> Open it, select the verses, and copy them.</div>
+    <div class="pstep"><b>1.</b> ${p.links.yv.length > 1 ? 'Open each chapter' : 'Open the chapter'} and press <kbd>Ctrl</kbd>+<kbd>A</kbd>, then <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy the whole page. (On a phone, select the verses with their numbers.)</div>
     <div class="plinks">${links}</div>
-    <div class="pstep"><b>2.</b> Come back and paste. The slides build themselves.</div>
+    <div class="pstep"><b>2.</b> Come back and paste${p.links.yv.length > 1 ? ' each one, in order' : ''}. Only ${escHtml(p.label)} is kept, split by verse number.</div>
     <div class="row" style="margin:0 0 6px"><button class="small primary" data-clip="${i}">Paste from clipboard</button><span class="cliphint" id="ch${i}"></span></div>
     <textarea class="pastebox" data-paste="${i}" rows="3" placeholder="Paste the ${escHtml(p.version)} text of ${escHtml(p.label)} here">${escHtml(pasted[p.key] || '')}</textarea>
   </div>`;
@@ -512,8 +518,10 @@ $('results').addEventListener('click', async e => {
   const b = e.target.closest('[data-clip]'); if (!b) return;
   const i = +b.dataset.clip, p = lastPassages[i], hint = $('ch' + i);
   try {
-    const txt = await navigator.clipboard.readText();
+    let txt = await navigator.clipboard.readText();
     if (!txt.trim()) throw new Error('empty');
+    const had = pasted[p.key] || '';                         // several chapters: add each one to the last
+    if (p.links.yv.length > 1 && had.trim() && !had.includes(txt)) txt = had + '\n\n' + txt;
     pasted[p.key] = txt;
     document.querySelector(`[data-paste="${i}"]`).value = txt;
     applyPaste(i);

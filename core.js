@@ -123,6 +123,18 @@ function addVersionTags(codes) { REF_RE = refRe(tagAlt(codes)); }
 
 const NUMWORD = { '1':1,'2':2,'3':3,'i':1,'ii':2,'iii':3,'1st':1,'2nd':2,'3rd':3,'first':1,'second':2,'third':3 };
 
+// In "Another Worship Song / 3) Testimony" or "Read Mark / 2. Prayer" the number starts the next item
+// of a numbered list; it isn't a chapter. `gap` is what sits between the book name and the number.
+function isListNumber(text, gap, at, spec) {
+  if (!gap.includes('\n') || !/^\d+$/.test(spec)) return false;
+  if (/\n[ \t]*\r?\n/.test(gap)) return true;                // a blank line between
+  const mark = (text.slice(at + spec.length).match(/^[.)](?=\s*\S)/) || [])[0];
+  if (!mark) return false;
+  if (mark === ')' && text.slice(0, at).lastIndexOf('(') > text.slice(0, at).lastIndexOf(')')) return false; // "(see Acts / 2)"
+  if (mark === ')') return true;
+  const item = n => new RegExp(String.raw`^[ \t]*${n}[.)]`, 'm');
+  return item(+spec + 1).test(text.slice(at)) || (+spec > 1 && item(+spec - 1).test(text.slice(0, at)));
+}
 function findReferences(text) {
   const out = [];
   for (const m of text.matchAll(REF_RE)) {
@@ -140,6 +152,9 @@ function findReferences(text) {
     if (!/^[A-Z]/.test(stem)) continue;                       // stems must be capitalized
     const hasColon = spec.includes(':');
     if ((stem.length <= 2 || /^(is|am)$/i.test(stem)) && !hasColon) continue; // too ambiguous without a verse
+    if (/^song$/i.test(stem) && !/^\d+:\d/.test(spec)) continue; // "Song 3" in an order of service is the third song
+    const specAt = m.index + full.indexOf(spec, (pre || '').length + full.slice((pre || '').length).indexOf(stem) + stem.length);
+    if (isListNumber(text, text.slice(0, specAt).match(/\s*$/)[0], specAt, spec.trim())) continue;
     if (ver && ver !== ver.toUpperCase() && ver !== canonVersion(ver)) ver = null; // "net" in prose, but "NIrV" is fine
     ver = canonVersion(ver);
     spec = spec.trim().replace(/[,;]\s*$/, '');
@@ -241,11 +256,11 @@ function splitLong(text, max) {
 
 const SINGLE = new Set(['Obadiah','Philemon','2 John','3 John','Jude']);
 function refFor(book, vs) {
-  const a = vs[0], b = vs[vs.length - 1];
+  const a = vs[0], b = vs[vs.length - 1], end = b.v2 || b.v; // The Message numbers some verses together, "1-3"
   const name = bookLabel(book, true);
-  if (BOOKS[book] && SINGLE.has(BOOKS[book][0])) return `${name} ${a.v}${b.v !== a.v ? '–' + b.v : ''}`;
-  if (a.c === b.c) return `${name} ${a.c}:${a.v}${b.v !== a.v ? '–' + b.v : ''}`;
-  return `${name} ${a.c}:${a.v}–${b.c}:${b.v}`;
+  if (BOOKS[book] && SINGLE.has(BOOKS[book][0])) return `${name} ${a.v}${end !== a.v ? '–' + end : ''}`;
+  if (a.c === b.c) return `${name} ${a.c}:${a.v}${end !== a.v ? '–' + end : ''}`;
+  return `${name} ${a.c}:${a.v}–${b.c}:${end}`;
 }
 
 // opts: {mode:'one'|'fill', max, split, refPos:'bottom'|'top'|'none', refVersion, verseNums}
@@ -255,7 +270,7 @@ function buildSlides(passage, opts) {
   const units = [];
   verses.forEach(x => {
     const parts = opts.split ? splitLong(x.t, opts.max) : [x.t];
-    parts.forEach((t, i) => units.push({ c: x.c, v: x.v, t, first: i === 0, partial: parts.length > 1 }));
+    parts.forEach((t, i) => units.push({ c: x.c, v: x.v, v2: x.v2 || x.v, t, first: i === 0, partial: parts.length > 1 }));
   });
   const groups = [];
   if (opts.mode === 'fill') {
@@ -268,7 +283,7 @@ function buildSlides(passage, opts) {
     if (cur.length) groups.push(cur);
   } else units.forEach(u => groups.push([u]));
   for (const g of groups) {
-    const body = g.map(u => (opts.verseNums && u.first ? u.v + ' ' : '') + u.t).join(' ');
+    const body = g.map(u => (opts.verseNums && u.first ? u.v + (u.v2 > u.v ? '–' + u.v2 : '') + ' ' : '') + u.t).join(' ');
     let ref = refFor(book, g);
     if (opts.refVersion) ref += ` ${version}`;
     slides.push({ body, ref });
@@ -288,35 +303,32 @@ if (typeof module !== 'undefined') module.exports = { findReferences, parseSpec,
 const USFM = ['GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA','1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO','ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO','OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL','MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH','PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS','1PE','2PE','1JN','2JN','3JN','JUD','REV'];
 
 // contiguous runs per chapter -> one link each
+// Bible.com's page for a few verses ("GEN.12.1-3") shows no verse numbers, but its chapter page
+// ("GEN.12") does and they survive a copy, so link there; parsePasted picks out the verses wanted.
 function passageLinks(book, expected, version, label) {
-  const runs = [];
-  for (const x of expected) {
-    const r = runs[runs.length - 1];
-    if (r && r.c === x.c && x.v === r.v2 + 1) r.v2 = x.v; else runs.push({ c: x.c, v1: x.v, v2: x.v });
-  }
   const yv = BIBLE_COM[String(version).toUpperCase()], name = bookLabel(book, true);
-  const id = yv && yv.id, code = yv && yv.url;
   const single = SINGLE.has(BOOKS[book][0]);
-  const links = id ? runs.map(r => ({
-    text: single ? `${name} ${r.v1}${r.v2 > r.v1 ? '–' + r.v2 : ''}` : `${name} ${r.c}:${r.v1}${r.v2 > r.v1 ? '–' + r.v2 : ''}`,
-    url: `https://www.bible.com/bible/${id}/${USFM[book]}.${r.c}.${r.v1}${r.v2 > r.v1 ? '-' + r.v2 : ''}.${code}`
+  const links = yv ? [...new Set(expected.map(x => x.c))].map(c => ({
+    text: single ? name : `${name} ${c}`,
+    url: `https://www.bible.com/bible/${yv.id}/${USFM[book]}.${c}.${yv.url}`
   })) : [];
   const bg = `https://www.biblegateway.com/passage/?search=${encodeURIComponent(label.replace(/–/g, '-'))}&version=${encodeURIComponent(version)}`;
   return { yv: links, bg };
 }
-
-function cleanPaste(text) {
+// drops links, footnote marks and "John 3:16-18 NIV" lines; keeps the line breaks
+function cleanLines(text) {
   const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-  let s = text.replace(/https?:\/\/\S+/g, ' ')
-    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, m => ' ' + [...m].map(c => SUP.indexOf(c)).join('') + ' ');
-  s = s.split(/\r?\n/).filter(l =>
-    !/^\s*(?:[1-3]\s*)?[A-Z][A-Za-z.]*(?:\s+(?:of\s+)?[A-Z][A-Za-z.]*){0,2}\s+\d+(?::\d+)?(?:\s*[-–—]\s*\d+(?::\d+)?)?(?:\s*,\s*\d+(?:\s*[-–—]\s*\d+)?)*\s*\(?[A-Z0-9]{2,9}\)?\s*$/.test(l) // "John 3:16-18 NIV"
-  ).join('\n');
-  s = s.replace(/[#†‡]/g, '').replace(/\s+/g, ' ').trim();
+  return text.replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, m => ' ' + [...m].map(c => SUP.indexOf(c)).join('') + ' ')
+    .split(/\r?\n/).filter(l =>
+      !/^\s*(?:[1-3]\s*)?[A-Z][A-Za-z.]*(?:\s+(?:of\s+)?[A-Z][A-Za-z.]*){0,2}\s+\d+(?!\d)(?::\d+)?(?:\s*[-–—]\s*\d+(?::\d+)?)?(?:\s*,\s*\d+(?:\s*[-–—]\s*\d+)?)*\s*\(?[A-Z0-9]{2,9}\)?\s*$/.test(l)
+    ).join('\n').replace(/[#†‡¶]/g, '');
+}
+function cleanPaste(text) {
+  const s = cleanLines(text).replace(/\s+/g, ' ').trim();
   // trailing inline reference, e.g. "... eternal life. John 3:16 NIV"
   return s.replace(/\s*(?:[1-3]\s*)?[A-Z][A-Za-z]+\.?\s+\d+:\d+(?:\s*[-–—]\s*\d+)?\s*\(?[A-Z0-9]{2,9}\)?\s*$/, '').trim();
 }
-
 const SMALL = /^(of|and|the|in|to|for|a|an|on|by|with|at|from|as|is|over|o)$/i;
 function stripTrailingHeading(t) {
   const m = t.match(/^(.*[.!?;:,”"’)])\s+([A-Z][A-Za-z’'\-]*(?:\s+[A-Za-z’'\-]+){1,7})$/);
@@ -327,36 +339,99 @@ function stripTrailingHeading(t) {
 }
 
 // expected: [{c,v}] in order. Returns {verses:[{c,v,t}], numbered:boolean}
-function parsePasted(text, expected) {
-  const s = cleanPaste(text);
-  if (!s) return { verses: [], numbered: false };
-  const marks = [];
-  let pos = 0;
-  for (const e of expected) {
-    const alts = e.v === 1 && e.c !== 1 ? `${e.v}|${e.c}` : `${e.v}`;
-    const re = new RegExp(String.raw`(?<![\d:])[\[(]?(?:${alts})[\])]?(?=\s*["“‘'(]?[A-Za-z])`, 'g');
-    re.lastIndex = pos;
-    const m = re.exec(s);
-    if (!m) continue;
-    marks.push({ e, start: m.index, end: m.index + m[0].length });
-    pos = m.index + m[0].length;
+// Section headings sit on lines of their own between verses: "Teaching about Anger", "(Luke 6:20–23)"
+const HEAD_SMALL = /^(?:[a-z]{1,3}|about|into|with|from|over|before|after|against|through|without|their|that|among|upon|under|between|your|when|will)$/;
+function cutHeadingLines(t) {
+  const lines = t.trimEnd().split('\n');
+  while (lines.length > 1) {
+    const l = lines[lines.length - 1].trim(), words = l.split(/\s+/);
+    const isRef = /^[(\[]?(?:[1-3] )?[A-Z][a-z]+\.? \d+[\d:.,;–\-\sA-Za-z]*[)\]]?$/.test(l);
+    const isTitle = /^[A-Z“‘\u0590-\u05FF]/.test(l) && !/[.!;:,”"’)—]$/.test(l) && !/^(?:Selah|O)\b/.test(l) && words.length <= 12
+      && (words.every((w, i) => (i > 0 && HEAD_SMALL.test(w)) || !/^[a-z]/.test(w))
+        || (words.length > 1 && lines[lines.length - 2].length > 75)); // "Announcement to shepherds" after a paragraph, not a line of poetry
+    if (l && !isRef && !(isTitle && /(?:[.!?”"’)—]|Selah)\s*$/.test(lines.slice(0, -1).join('\n')))) break;
+    lines.pop();
   }
-  if (!marks.length || (expected.length > 1 && marks.length < 2)) {
-    // single verse, or no verse numbers in the paste
-    if (expected.length === 1) return { verses: [{ ...expected[0], t: s.replace(/^\[?\d+\]?\s*/, '') }], numbered: true };
-    return { verses: [], numbered: false, whole: s };
+  return lines.join('\n');
+}
+// what follows the last verse when a whole page is copied: copyright, menus, footnotes
+const PAGE_END = /©|®|\bcopyright\b|all rights reserved|used by permission|public domain|holy bible|^\s*rights in the|crown’?'?s? patentee|bible society|scripture (?:quotations|taken|text)|^\s*(?:learn more about|read full chapter|footnotes?\b|cross references|english \/|popular verses in|blog$|bible versions$)/i;
+const PUBLISHER = /\b(?:1[6-9]|20)\d\d\b|\bFoundation$|\bDivision of Christian\b|\bLLC\b|\bInc\.|\bPress\b|\bPublish(?:ing|ers)\b|\bregistered\b/;
+function cutPageEnd(t) {
+  const lines = t.split('\n'), end = lines.findIndex((l, i) => i > 0 && (PAGE_END.test(l) || PUBLISHER.test(l)));
+  return end < 0 ? t : lines.slice(0, end).join('\n');
+}
+
+// Finds the verse numbers in pasted text and splits it on them. The paste can be just the passage or
+// the whole chapter page, so every verse of each chapter is looked for and only `expected` is returned.
+// chapterLen: { chapter: number of verses }. Stray numbers (page titles, "4 men") are avoided by taking
+// the run of numbers that best follows verse order.
+function parsePasted(text, expected, chapterLen = {}) {
+  const s = cleanLines(text);
+  if (!s.trim()) return { verses: [], numbered: false };
+  const wanted = new Set(expected.map(e => e.c + ':' + e.v));
+  const refs = [], at = new Map();
+  for (const c of new Set(expected.map(e => e.c))) {
+    const last = Math.max(chapterLen[c] || 0, ...expected.filter(e => e.c === c).map(e => e.v)) + 1; // some versions have one more
+    for (let v = 1; v <= last; v++) { at.set(c + ':' + v, refs.length); refs.push({ c, v }); }
   }
-  const verses = [];
-  const lead = s.slice(0, marks[0].start).trim();
-  if (lead) {
-    const looksLikeHeading = lead.length < 70 && !/[.!?;:,”"]$/.test(lead);
-    if (!looksLikeHeading && marks[0].e !== expected[0]) verses.push({ ...expected[0], t: lead });
+  const chapters = [...new Set(refs.map(r => r.c))];
+  const heads = [...s.matchAll(/^[ \t]*(?:[1-3] )?[A-Z][A-Za-z ]+ (\d+)[ \t]*$/gm)].map(m => ({ at: m.index, end: m.index + m[0].length, c: +m[1] }));
+
+  // best[i]: the best run of marks ending on refs[i]; a Fenwick tree gives the best one before refs[i]
+  const best = new Array(refs.length).fill(null), tree = new Array(refs.length + 1).fill(null);
+  const better = (a, b) => !b || (a && a.score >= b.score) ? a : b; // on a tie, the later (closer) number
+  const before = i => { let b = null; for (; i > 0; i -= i & -i) if (tree[i] && (!b || tree[i].score > b.score)) b = tree[i]; return b; };
+  let top = null, h = -1;
+  for (const m of s.matchAll(/(?<![\d:])[\[(]?(\d{1,3})(b(?=[-–]))?(?:[-–](\d{1,3})(?:[ab](?=\s*[A-Z“‘\"]))?)?[\])]?(?=\s*["“”‘’'(\[—–-]*\s*[A-Za-z])/g)) {
+    while (h + 1 < heads.length && heads[h + 1].at < m.index) h++;
+    if (h >= 0 && m.index < heads[h].end) continue; // the number in the page title
+    const to = m[3] ? +m[3] : +m[1], n = m[2] ? Math.min(+m[1] + 1, to) : +m[1]; // The Message: "27-29a", then "29b-30"
+    const start = m.index, end = m.index + m[0].length;
+    if (to < n) continue;
+    const placed = /[A-Za-z“"‘'(\[]/.test(s[end] || '') || !s.slice(s.lastIndexOf('\n', start - 1) + 1, start).trim();
+    const states = [];
+    for (const c of chapters) for (const v of n === c && c !== 1 ? [n, 1] : [n]) { // Bible Gateway shows the chapter number at verse 1
+      const i = at.get(c + ':' + v), i2 = at.get(c + ':' + (v === n ? to : v));
+      if (i === undefined || i2 === undefined) continue;
+      const worth = (wanted.has(c + ':' + v) ? 10 : 6) + (placed ? 1 : 0) - (v !== n ? 1 : 0) - (h >= 0 && chapters.includes(heads[h].c) && heads[h].c !== c ? 5 : 0);
+      let prev = before(i), score = prev ? prev.score : 0;
+      if (i > 0 && best[i - 1] && best[i - 1].score + 2 >= score) { prev = best[i - 1]; score = prev.score + 2; } // next verse in order
+      states.push({ i2, st: { score: score + worth, prev, len: prev ? prev.len + 1 : 1, c, v, v2: v === n ? to : v, start, end, placed } });
+    }
+    for (const { i2, st } of states) {
+      best[i2] = better(st, best[i2]);
+      for (let k = i2 + 1; k <= refs.length; k += k & -k) tree[k] = better(st, tree[k]);
+      if (!top || st.score > top.score) top = st;
+    }
+  }
+  const marks = []; for (let x = top; x; x = x.prev) marks.unshift(x);
+  const lead = marks.length ? s.slice(0, marks[0].start).trim() : '';
+  // one number alone counts only if the text starts with it; otherwise it's just a number in the verse
+  if (!marks.length || (marks.length === 1 && !(marks[0].placed && (!lead || looksLikeHeading(lead))))) {
+    const whole = cleanPaste(cutPageEnd(s));
+    if (expected.length === 1) return { verses: [{ ...expected[0], t: whole.replace(/^\[?\d+\]?\s*/, '') }], numbered: true };
+    return { verses: [], numbered: false, whole };
+  }
+  const verses = [], first = expected[0];
+  const next = refs[at.get(first.c + ':' + first.v) + 1];
+  if (lead && next && marks[0].c === next.c && marks[0].v === next.v) { // the first verse was copied without its number
+    const t = cleanPaste(lead);
+    if (!looksLikeHeading(t)) verses.push({ ...first, t });
   }
   marks.forEach((mk, i) => {
-    const t = s.slice(mk.end, i + 1 < marks.length ? marks[i + 1].start : s.length).trim();
-    if (t) verses.push({ c: mk.e.c, v: mk.e.v, t: stripTrailingHeading(t) });
+    let want = false;
+    for (let v = mk.v; v <= mk.v2; v++) want = want || wanted.has(mk.c + ':' + v);
+    if (!want) return;
+    const nx = marks[i + 1];
+    let t = s.slice(mk.end, nx ? nx.start : s.length);
+    if (!nx || nx.c !== mk.c) t = cutPageEnd(t);
+    t = cutHeadingLines(t);
+    t = stripTrailingHeading(cleanPaste(t));
+    if (t) verses.push({ c: mk.c, v: mk.v, ...(mk.v2 > mk.v ? { v2: mk.v2 } : {}), t });
   });
   return { verses, numbered: true };
 }
+const looksLikeHeading = t => t.length < 70 && !/[.!?;:,”"]$/.test(t);
 
 if (typeof module !== 'undefined') Object.assign(module.exports, { passageLinks, parsePasted, cleanPaste, BIBLE_COM, MENU_VERSIONS, canonVersion, addVersionTags });
